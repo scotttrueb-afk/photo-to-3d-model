@@ -1,0 +1,30 @@
+diff --git a/run.py b/run.py
+index 1150529..980bf29 100644
+--- a/run.py
++++ b/run.py
+@@ -134,7 +134,7 @@ images = []
+ if args.no_remove_bg:
+     rembg_session = None
+ else:
+-    rembg_session = rembg.new_session()
++    rembg_session = rembg.new_session("u2net")
+ 
+ for i, image_path in enumerate(args.image):
+     if args.no_remove_bg:
+diff --git a/tsr/models/isosurface.py b/tsr/models/isosurface.py
+index 076321b..07bd937 100644
+--- a/tsr/models/isosurface.py
++++ b/tsr/models/isosurface.py
+@@ -3,7 +3,11 @@ from typing import Callable, Optional, Tuple
+ import numpy as np
+ import torch
+ import torch.nn as nn
+-from torchmcubes import marching_cubes
++from skimage import measure as _measure
++def marching_cubes(vol, thresh):
++    v, f, _, _ = _measure.marching_cubes(vol.cpu().numpy(), thresh)
++    v = v[:, ::-1].copy()  # match torchmcubes (k,j,i) order
++    return torch.from_numpy(v).float(), torch.from_numpy(f[:, ::-1].copy().astype(np.int64))
+ 
+ 
+ class IsosurfaceHelper(nn.Module):

@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo to 3D: model viewer</title>
+<style>html,body{margin:0;height:100%;background:#0b1224;color:#cfd6e6;font-family:system-ui,sans-serif;overflow:hidden}
+#msg{position:fixed;left:12px;bottom:10px;font-size:13px;opacity:.8}canvas{display:block}</style>
+<div id="msg">Loading model... drag to turn it</div>
+<!-- three.js is loaded from a CDN (MIT license), pinned to one version. Serve this folder over http, see the README. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const url = new URLSearchParams(location.search).get("model") || "../examples/teapot.glb";
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.01, 100);
+camera.position.set(0, 0.15, 2.1);
+scene.add(new THREE.AmbientLight(0xfff4e6, 2.0));
+const rim = new THREE.DirectionalLight(0x9fb8ff, 0.8); rim.position.set(-2, 0.5, -1); scene.add(rim);
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1, 2, 2); scene.add(key);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.autoRotate = true; controls.autoRotateSpeed = 2;
+
+new GLTFLoader().load(url, (gltf) => {
+  const model = gltf.scene;
+  model.traverse((m) => {
+    if (m.isMesh && m.material.map) {
+      m.material = new THREE.MeshStandardMaterial({ map: m.material.map, roughness: 0.55, metalness: 0 });
+      m.material.map.flipY = false;
+      m.material.map.colorSpace = THREE.SRGBColorSpace;
+    }
+  });
+  model.rotation.x = -Math.PI / 2; // TripoSR meshes are Z-up; this stands the teapot upright
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  model.position.sub(box.getCenter(new THREE.Vector3()));
+  const pivot = new THREE.Group(); pivot.add(model);
+  pivot.scale.setScalar(1.1 / Math.max(size.x, size.y, size.z));
+  scene.add(pivot);
+  document.getElementById("msg").textContent = "Drag to turn it. Back of the model is the AI's best guess.";
+  window.ready = true;
+}, undefined, (e) => { document.getElementById("msg").textContent = "Could not load " + url + " (serve over http, see README)"; console.error(e); });
+
+addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
